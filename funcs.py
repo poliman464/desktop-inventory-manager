@@ -5,7 +5,7 @@ def iv_int (par, msg, emsg):
     while True:
         try:
             var = int(input(msg))
-            if var > par:
+            if var >= par:
                 return var
         except ValueError:
             pass
@@ -16,7 +16,7 @@ def iv_float (par, msg, emsg):
     while True:
         try:
             var = float(input(msg))
-            if var > par:
+            if var >= par:
                 return var
         except ValueError:
             pass

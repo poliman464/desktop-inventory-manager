@@ -11,7 +11,7 @@ VALID_COLUMNS = ["prod_id", "prod_code", "prod_stock", "prod_price", "prod_desc"
 
 def valid_str (invalid_par, msg):
 
-    us_str = input(msg)
+    us_str = funcs.iv_str(msg, "No se permiten nombres vacios. Ingrese nuevamente: ")
 
     while invalid_par in us_str:
             us_str = input("Error. Introduzca nuevamente: ")
@@ -20,17 +20,21 @@ def valid_str (invalid_par, msg):
 
 def par_sel (col):
     if col == "prod_stock":
-        param = funcs.iv_int(-1, "Ingrese el stock: ", "Valor de stock inválido. Ingrese nuevamente: ")
+        param = funcs.iv_int(0, "Ingrese el stock: ", "Valor de stock inválido. Ingrese nuevamente: ")
     elif col == "prod_price":
-        param = funcs.iv_float(-1, "Ingrese el precio: ", "Valor de precio inválido. Ingrese nuevamente: ")
+        param = funcs.iv_float(0, "Ingrese el precio: ", "Valor de precio inválido. Ingrese nuevamente: ")
     elif col == "prod_desc":
-        param = funcs.iv_str("Ingrese la descripción del producto", "Inválido. Ingrese neuvamente: ")
+        param = funcs.iv_str("Ingrese la descripción del producto: ", "Inválido. Ingrese neuvamente: ")
     elif col == "prod_code":
-        param = funcs.iv_str("Ingrese el identificador del producto", "Inválido. Ingrese neuvamente: ")
+        param = funcs.iv_str("Ingrese el identificador del producto: ", "Inválido. Ingrese neuvamente: ")
     else:
-        param = funcs.iv_int(0, "Ingrese el ID del producto", "ID inválido. Ingrese nuevamente:")
+        param = funcs.iv_int(1, "Ingrese el ID del producto: ", "ID inválido. Ingrese nuevamente:")
 
     return param 
+
+def show_rows (rows):
+    for row in rows:
+        print(f"id: {row[0]}\n code: {row[1]}\nstock: {row[2]}\nprice: {row[3]}\ndescription: {row[4]}\n")
 
 def create_db (name):
     
@@ -68,8 +72,20 @@ def srchs_prod (cursor, col_par, srch_par):
 
     return cursor.fetchall()
 
-def update_prod (cursor, upd_par, upd_col, col_cond, par_cond):
-    cursor.execute(f"UPDATE productos SET {upd_col} = ? WHERE {col_cond} = ?", (upd_par, par_cond))
+def visualize_whole_table(db):
+
+    conn = sqlite3.connect(db)
+    cursor = conn.cursor()
+
+    cursor.execute("SELECT * FROM productos")
+    my_list = cursor.fetchall()
+    
+    conn.close()
+
+    return my_list
+
+def update_prod (cursor, upd_col, upd_par, cond_par):
+    cursor.execute(f"UPDATE productos SET {upd_col} = ? WHERE prod_code = ?", (upd_par, cond_par))
 
     return cursor.rowcount
 
@@ -77,18 +93,14 @@ def check_add (db):
     conn = sqlite3.connect(db)
     cursor = conn.cursor()
 
-    prod_code = input("Ingrese el codigo de su producto: ")
-    prod_stock = input("Ingrese el stock de su producto: ")
-    prod_price = input("Ingrese el precio de su producto: ")
-    prod_desc = input("Ingrese una descripción para su producto: ")
-
-    prod_code = prod_code.strip()
-    prod_desc = prod_desc.strip()
+    prod_code = funcs.iv_str("Ingrese el código de su producto: ", "Error. Ingrese nuevamente: ")
+    prod_stock = funcs.iv_int(0, "Ingrese el stock disponible de su producto: ", "Error. Ingrese nuevamente: ")
+    prod_price = funcs.iv_float(0, "Ingrese el precio de su producto: ", "Error. Ingrese nuevamente: ")
+    prod_desc = funcs.iv_str("Ingrese la descripción de su producto: ", "Error. Ingrese nuevamente: ")
 
     try:
-        if not prod_code or not prod_desc:
-            raise ValueError
         add_prod(cursor, prod_code, prod_stock, prod_price, prod_desc)
+        print("Producto agregado con éxito...")
     except (sqlite3.IntegrityError, ValueError):
         print("Hubo un error...")
 
@@ -102,16 +114,15 @@ def check_del (db):
     conn = sqlite3.connect(db)
     cursor = conn.cursor()
 
-    prod_code = input("Seleccione el producto a eliminar o 'salir' para cancelar operación: ")
+    prod_code = funcs.iv_str("Ingrese el código del producto que desea eliminar: ", "Error. Ingrese nuevamente: ")
     prod_code = prod_code.strip()
 
-    if prod_code != "salir":
-        fail = del_prod(cursor, prod_code)
+    fail = del_prod(cursor, prod_code)
 
-        if fail > 0:
-            print("Producto eliminado con éxito...")
-        else:
-            print("Producto no encontrado. No se borraron productos...")
+    if fail > 0:
+        print("Producto eliminado con éxito...")
+    else:
+        print("Producto no encontrado. No se borraron productos...")
 
     conn.commit()
     conn.close()
@@ -123,7 +134,7 @@ def check_srch (db):
     conn = sqlite3.connect(db)
     cursor = conn.cursor()
 
-    column_par = funcs.iv_str("Ingrese la el dato por el cual filtrar", "Inválido. Ingrese nuevamente: ")
+    column_par = funcs.iv_str("Ingrese la el dato por el cual filtrar: ", "Inválido. Ingrese nuevamente: ")
 
     if column_par in VALID_COLUMNS:
 
@@ -132,6 +143,8 @@ def check_srch (db):
 
         if len(rows) <= 0:
             print("Producto no encontrado...")
+        else:
+            show_rows(rows)
 
     else:
         print("El filtro elegido no existe...")
@@ -140,9 +153,33 @@ def check_srch (db):
 
     return rows
 
+def check_upd (db):
+
+    conn = sqlite3.connect(db)
+    cursor = conn.cursor()
+
+    ccol = funcs.iv_str("Ingrese la columna que desea cambiar: ", "Inválido. Ingrese nuevamente: ")
+    if ccol in VALID_COLUMNS and ccol != "prod_id":
+
+        parameter = par_sel(ccol)
+
+        condition = funcs.iv_str("Ingrese el código de producto: ", "Error. Ingrese nuevamente: ")
+
+        try:
+            fail = update_prod(cursor, ccol, parameter, condition)
+            if fail > 0:
+                print("Producto actualizado con éxito...")
+            else:
+                print("El producto ingresado no existe. No se actualizaron productos...")
+        except sqlite3.IntegrityError:
+            print("Ese código ya existe, no se permiten repetidos...")
+
+    elif ccol == "prod_id":
+        print("No se puede modificar el ID del producto...")
+    else:
+        print("La columna elegida no existe...")
+
+    conn.commit()
+    conn.close()
+
 #----- main file's program -----#
-name = valid_str(INVALID_DB_CHAR, "Introduzca el nombe de su archivo sin espacios: ")
-
-data_base = create_db(name)
-
-print(data_base)
